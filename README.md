@@ -1,5 +1,7 @@
 # Mushihimesama Futari for PlayStation Vita
 
+<img width="3072" height="3842" alt="IMG_20261206_145857 - copia" src="https://github.com/user-attachments/assets/23d1907e-4cd3-4cfb-9daa-4c9400d22307" />
+
 An unofficial PlayStation Vita port of iOS **Mushihimesama Futari** (Bug Princess 2, CAVE, version 1.0.4).
 
 The port runs the original iOS game code on the Vita through a custom loader that recreates the parts of iOS the game needs. You can play in landscape (YOKO) with physical buttons and side wallpapers, or in portrait (TATE) with the touch screen, just like on the iPhone. It adds an arcade-style controls menu, a FRAME DELAY option like the Xbox 360 version, separate highscores for every difficulty, mode, character and shot type, and an optional Unlock All.
@@ -7,6 +9,12 @@ The port runs the original iOS game code on the Vita through a custom loader tha
 > This project contains **no game files**. You need your own copy of the iOS game.
 
 ## Features
+
+<p align="center">
+  <img width="255" alt="shot_026" src="https://github.com/user-attachments/assets/56f57400-3f8a-4b8a-ae91-17748adcaadd" />
+  <img width="255" alt="shot_014" src="https://github.com/user-attachments/assets/7ee62aca-cc48-4a46-aef9-900c9bad112f" />
+  <img width="255" alt="shot_001" src="https://github.com/user-attachments/assets/a796616c-3a1f-4bde-945b-abf2c0f0ea77" />
+</p>
 
 - **Full game:** Original, Maniac and Ultra, in All Stages and Score Attack, with the four iOS difficulties (Novice, Normal, Hard and Hell, the arcade difficulty), every stage and boss, and the Ultra True Last Boss.
 - **60 FPS.** During gameplay the CPU runs at **444 MHz**, an official Vita clock speed (no overclocking plugin needed). Menus run at 333 MHz.
@@ -40,6 +48,12 @@ The change takes effect the next time the game starts.
 
 ### Highscores
 
+<p align="center">
+<img width="255" alt="shot_009" src="https://github.com/user-attachments/assets/87af78ac-654e-4ab6-b295-c89ae4c11047" />
+<img width="255" alt="shot_000" src="https://github.com/user-attachments/assets/e4da031a-c378-4f57-b88e-e9d2ed05003d" />
+<img width="255" alt="shot_010" src="https://github.com/user-attachments/assets/831b7243-0965-4064-9448-bcff67055567" />
+</p>
+
 - Records are kept **separately for every difficulty, mode, character and shot type** (the iOS game keeps only one per mode). They are saved in `ux0:data/futari/records.dat`; deleting that file deletes only these records, not your unlocks or settings.
 - The **HIGHSCORES** screen in the controls menu shows the best All Stages score of each combination: **L / R** change the difficulty, **Left / Right** the mode. Each row shows the score, where the game ended and the date.
 - Where the game ended uses the arcade ranking's notation: *Stage 1–5*, *S1 Boss … S5 Boss*, *S5 Boss2* and *S5 Boss3* (the first and last forms of the Ultra True Last Boss), and *ALL*.
@@ -53,6 +67,12 @@ The change takes effect the next time the game starts.
 - The change takes effect the next time the game starts.
 
 ## Controls
+
+<p align="center">
+  <img width="255" alt="shot_002" src="https://github.com/user-attachments/assets/c506a275-7f0b-4d39-9d93-1a7693f470b9" />
+  <img width="255" alt="shot_003" src="https://github.com/user-attachments/assets/af44c791-c62c-4999-8bed-24132960de45" />
+  <img width="255" alt="shot_005" src="https://github.com/user-attachments/assets/41b4a5ae-b019-44d1-a2a9-849381a112b4" />
+</p>
 
 Default buttons. All of them except START and SELECT can be changed in the controls menu.
 
@@ -84,6 +104,8 @@ Default buttons. All of them except START and SELECT can be changed in the contr
 
 ## Requirements
 
+<img width="3072" height="2711" alt="IMG_20261206_150410" src="https://github.com/user-attachments/assets/8e048c1f-cb60-4bc5-866a-ff6e6c4a87ca" />
+
 - A PlayStation Vita with HENkaku / h-encore / Ensō. Tested on PCH-2000 and PCH-1000, both on firmware 3.60 with Ensō.
 - **kubridge v0.3.1 Hotfix** installed (`ur0:tai/kubridge.skprx` listed under `*KERNEL` in `ur0:tai/config.txt`).
 - **libshacccg.suprx** extracted to `ur0:data/` (required by vitaGL).
@@ -92,6 +114,12 @@ Default buttons. All of them except START and SELECT can be changed in the contr
   - The port checks this on first launch and tells you if your copy is encrypted or a different version.
 
 ## Installation
+
+<p align="center">
+<img width="255" alt="IMG_20261206_150225" src="https://github.com/user-attachments/assets/3114f29e-6eb1-4db8-a47f-d789da6a5a8d" />
+<img width="255" alt="IMG_20261206_145942" src="https://github.com/user-attachments/assets/207a416b-2f1c-472f-a1d9-9a75b370f227" />
+<img width="255" alt="IMG_20261206_150248" src="https://github.com/user-attachments/assets/6b84c616-0641-42ad-b702-ffbd919aeecb" />
+</p>
 
 No PC tools are needed: the port prepares the game files by itself on the first launch.
 
@@ -123,6 +151,14 @@ The bezels are included in the VPK. To use your own artwork, place a PNG with th
 - `bezel_vertical.png`: TATE. 544×960 (portrait). Only the top and bottom 72 px are shown.
 
 ## How the port works
+
+<p align="center">
+  <a href="https://www.youtube.com/watch?v=rMy_lYMrJZc">
+    <img width="640" alt="Watch Gameplay Video on YouTube" src="https://github.com/user-attachments/assets/ff0fe4c1-f09c-433c-b510-37332e9026a9" />
+  </a>
+  <br>
+  <em>Click the image above to watch 60 FPS gameplay on YouTube</em>
+</p>
 
 Mushihimesama Futari for iOS is an ARMv7 program written in Objective-C, using OpenGL ES 1.1, OpenAL, AudioUnit and UIKit. The Vita has the same CPU architecture (32-bit ARMv7), so the original machine code runs natively. The port rebuilds the environment around it.
 
