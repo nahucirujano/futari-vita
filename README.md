@@ -23,6 +23,7 @@ The port runs the original iOS game code on the Vita through a custom loader tha
   - **HIGHSCORES** screen (see below).
 - **The game's own slowdown is kept** (the iOS *Wait Control* option), as on the original.
 - **Touch screen always works.** In YOKO the on-screen touch icons hide while you use the buttons and come back when you touch the screen.
+- **LiveArea manual:** 58 pages covering story, controls, ship types, items, modes and scoring.
 - **Screenshots:** **L + R + SELECT** saves a PNG to `ux0:data/futari/shots/`.
 
 ### FRAME DELAY
@@ -139,7 +140,6 @@ Mushihimesama Futari for iOS is an ARMv7 program written in Objective-C, using O
 - The slowdowns of the original game are kept, as on iOS (Wait Control option).
 - FRAME DELAY 1V cannot always hold 1 frame (see above).
 - Taking a screenshot pauses the game for a second or two while the PNG is saved.
-- No LiveArea manual in this version.
 - Untested on PlayStation TV.
 
 ## Credits
