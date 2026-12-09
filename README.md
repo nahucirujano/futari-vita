@@ -4,7 +4,7 @@
 
 An unofficial PlayStation Vita port of iOS **Mushihimesama Futari** (Bug Princess 2, CAVE, version 1.0.4).
 
-The port runs the original iOS game code on the Vita through a custom loader that recreates the parts of iOS the game needs. You can play in landscape (YOKO) with physical buttons and side wallpapers, or in portrait (TATE) with the touch screen, just like on the iPhone. It adds an arcade-style controls menu, a FRAME DELAY option like the Xbox 360 version, separate highscores for every difficulty, mode, character and shot type, and an optional Unlock All.
+The port runs the original iOS game code on the Vita through a custom loader that recreates the parts of iOS the game needs. You can play in landscape (YOKO) with physical buttons and side wallpapers, or in portrait (TATE) with the touch screen, just like on the iPhone. It adds a XBox 360-style options menu with FRAME DELAY, separate highscores for every difficulty, mode, character and shot type, and an optional Unlock All.
 
 > This project contains **no game files**. You need your own copy of the iOS game.
 
@@ -24,7 +24,7 @@ The port runs the original iOS game code on the Vita through a custom loader tha
   - The playfield is zoomed to fill the screen height during play.
   - **16 side wallpapers** (SELECT + R), plus a menu bezel.
 - **TATE (portrait):** turn the Vita either way (SELECT + L) and play with the touch screen, as on the iPhone. A portrait bezel is shown above and below the game.
-- **Controls menu** (press SELECT), styled after the Xbox 360 version's controller screen:
+- **Options menu** (press SELECT), styled after the Xbox 360 version's controller screen:
   - Assign Shot, Bomb, Rapid Shot, Auto Shot and Shot Change to any of × ○ □ △ L R.
   - **FRAME DELAY** (see below).
   - **UNLOCK ALL** (see below).
@@ -55,7 +55,7 @@ The change takes effect the next time the game starts.
 </p>
 
 - Records are kept **separately for every difficulty, mode, character and shot type** (the iOS game keeps only one per mode). They are saved in `ux0:data/futari/records.dat`; deleting that file deletes only these records, not your unlocks or settings.
-- The **HIGHSCORES** screen in the controls menu shows the best All Stages score of each combination: **L / R** change the difficulty, **Left / Right** the mode. Each row shows the score, where the game ended and the date.
+- The **HIGHSCORES** screen in the options menu shows the best All Stages score of each combination: **L / R** change the difficulty, **Left / Right** the mode. Each row shows the score, where the game ended and the date.
 - Where the game ended uses the arcade ranking's notation: *Stage 1–5*, *S1 Boss … S5 Boss*, *S5 Boss2* and *S5 Boss3* (the first and last forms of the Ultra True Last Boss), and *ALL*.
 - **△** resets the highscores of one difficulty or of all of them, after a confirmation.
 - A score appears once the game saves it (at Game Over or after the ending), only when it beats the previous record.
@@ -74,7 +74,7 @@ The change takes effect the next time the game starts.
   <img width="255" alt="shot_005" src="https://github.com/user-attachments/assets/41b4a5ae-b019-44d1-a2a9-849381a112b4" />
 </p>
 
-Default buttons. All of them except START and SELECT can be changed in the controls menu.
+Default buttons. All of them except START and SELECT can be changed in the options menu.
 
 | Button | In play |
 |---|---|
@@ -85,7 +85,7 @@ Default buttons. All of them except START and SELECT can be changed in the contr
 | △ | Auto Shot on / off (the iOS automatic fire) |
 | R | Shot Change (the iOS shot / laser switch; with Auto Shot on) |
 | START | Pause |
-| SELECT | Controls menu |
+| SELECT | Options Menu |
 | SELECT + R | Next wallpaper (1–16, OFF), YOKO only |
 | SELECT + L | Screen: YOKO → TATE 1 → TATE 2 |
 | L + R + SELECT | Screenshot |
@@ -100,7 +100,7 @@ Default buttons. All of them except START and SELECT can be changed in the contr
 
 - **TATE 1:** the Vita is turned right, with the d-pad on top. **TATE 2:** the Vita is turned left. Move the ship by dragging anywhere on the screen; the buttons keep working.
 - **Auto Shot** starts **ON in TATE** (as on the iPhone) and **OFF in YOKO**.
-- Settings are saved in `ux0:data/futari/` (`controls.txt`, `orient.txt`, `bezel.txt`).
+- Settings are saved in `ux0:data/futari/` (`options.txt`, `orient.txt`, `bezel.txt`).
 
 ## Requirements
 
@@ -136,7 +136,7 @@ ux0:data/futari/
 ├── game.bin          (created on the first launch)
 ├── Documents/        (save data, created automatically)
 ├── records.dat       (highscores, created automatically)
-├── controls.txt      (created automatically)
+├── options.txt       (created automatically)
 └── log.txt           (created automatically)
 ```
 
@@ -165,7 +165,7 @@ Mushihimesama Futari for iOS is an ARMv7 program written in Objective-C, using O
 - **Loader.** On the first launch the port extracts the ARMv7 part of the iOS executable and converts it into a simple image (`game.bin`), with its relocations and the list of system functions it imports. The loader maps the image into executable memory through kubridge, applies the relocations and connects every import to a Vita implementation.
 - **Objective-C runtime.** A small, thread-safe Objective-C runtime reads the game's own classes, methods and selectors and handles message sending, retain/release and autorelease pools.
 - **iOS frameworks.** The parts of Foundation, UIKit, CoreGraphics, QuartzCore, AudioToolbox and StoreKit that the game uses are reimplemented in C.
-- **Graphics.** The game's OpenGL ES 1.1 calls go through **vitaGL**. The game draws its 320×480 screen at native resolution into an offscreen buffer, which the port scales once to the Vita screen: zoomed in YOKO, rotated in TATE. The bezels, the pointer and the controls menu are composed around and over it.
+- **Graphics.** The game's OpenGL ES 1.1 calls go through **vitaGL**. The game draws its 320×480 screen at native resolution into an offscreen buffer, which the port scales once to the Vita screen: zoomed in YOKO, rotated in TATE. The bezels, the pointer and the options menu are composed around and over it.
 - **Physical controls.** The game was made for touch only. The port feeds the buttons into the game's own input functions, as the arcade A / B / C buttons, and moves the ship with the arcade speed of the current ship type.
 - **Audio.** The music streams through a reimplemented AudioUnit and the sound effects go through OpenAL; both are mixed at 48 kHz in software on their own CPU core, costing well under 1 ms per frame.
 - **Save data.** Saves are written atomically, with a backup copy, to `ux0:data/futari/Documents/`.
@@ -176,7 +176,13 @@ Mushihimesama Futari for iOS is an ARMv7 program written in Objective-C, using O
 - The slowdowns of the original game are kept, as on iOS (Wait Control option).
 - FRAME DELAY 1V cannot always hold 1 frame (see above).
 - Taking a screenshot pauses the game for a second or two while the PNG is saved.
-- Untested on PlayStation TV.
+
+## Changelog
+
+### 1.01
+
+- The controls menu is now called Options (settings file `options.txt`; the `controls.txt` of 1.0 is converted automatically).
+- Fixed: the game not resuming after sleep on some memory card setups (files the game had open are reopened when the Vita wakes up).
 
 ## Credits
 
