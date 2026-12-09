@@ -15,7 +15,15 @@ static int g_lines;
 #define LOGBUF (128 * 1024)
 static char g_lb[LOGBUF]; static int g_lb_n;
 static SceKernelLwMutexWork g_lmx; static int g_async;
-static void flush_locked(void) { if (g_lb_n && g_logfd >= 0) sceIoWrite(g_logfd, g_lb, g_lb_n); g_lb_n = 0; }
+// After the Vita sleeps, log.txt can stop working on some memory card setups (SD2Vita): a failed write reopens it.
+static int log_write(const char *b, int n) {
+  int r = sceIoWrite(g_logfd, b, n);
+  if (r < 0) { SceUID fd = sceIoOpen(GAME_DIR "/log.txt", SCE_O_WRONLY | SCE_O_CREAT | SCE_O_APPEND, 0777);
+    if (fd >= 0) { sceIoClose(g_logfd); g_logfd = fd; char m[96]; int k = snprintf(m, sizeof m, "[log reopened after a failed write (%#x)]\n", r);
+      sceIoWrite(fd, m, k); r = sceIoWrite(fd, b, n); } }
+  return r;
+}
+static void flush_locked(void) { if (g_lb_n && g_logfd >= 0) log_write(g_lb, g_lb_n); g_lb_n = 0; }
 static char g_wb[LOGBUF];
 static int log_thread(SceSize a, void *p) {
   for (;;) {
@@ -23,7 +31,7 @@ static int log_thread(SceSize a, void *p) {
     sceKernelLockLwMutex(&g_lmx, 1, NULL);
     int n = g_lb_n; if (n) { memcpy(g_wb, g_lb, n); g_lb_n = 0; }
     sceKernelUnlockLwMutex(&g_lmx, 1);
-    if (n && g_logfd >= 0) sceIoWrite(g_logfd, g_wb, n);   // the slow write, outside the lock
+    if (n && g_logfd >= 0) log_write(g_wb, n);   // the slow write, outside the lock
   }
   return 0;
 }
@@ -46,7 +54,7 @@ void dslog(const char *fmt, ...) {
   if (n > (int)sizeof(buf) - 2) n = sizeof(buf) - 2;
   buf[n++] = '\n'; buf[n] = 0;
   if (g_logfd >= 0) {
-    if (!g_async) sceIoWrite(g_logfd, buf, n);
+    if (!g_async) log_write(buf, n);
     else {
       int urgent = strstr(buf, "[error") || strstr(buf, "fatal") || strstr(buf, "excepci") || strstr(buf, "[crash");
       sceKernelLockLwMutex(&g_lmx, 1, NULL);

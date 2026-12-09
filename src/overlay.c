@@ -1,8 +1,8 @@
-// Controls overlay (port menu): opened by pressing and releasing SELECT alone. Styled after the "Controller (1P)"
+// Options menu (port menu): opened by pressing and releasing SELECT alone. Styled after the "Controller (1P)"
 // screen of the Xbox 360 Mushihimesama Futari (black panel, thin gold frame, white text, yellow selection, button
 // icons in a column on the right, Default Setting / EXIT apart at the bottom).
 // The panel is drawn on the CPU into an RGBA image (only when something changes) and shown by gl.c, upright in
-// YOKO and in TATE. Settings are kept in ux0:data/futari/controls.txt.
+// YOKO and in TATE. Settings are kept in ux0:data/futari/options.txt (controls.txt up to 1.0).
 // Futari: the game's own buttons only (user, stage 4): Shot (A, hold = Focused Shot), Bomb (B), Rapid Shot (C),
 // Shot Change (the touch icon bit 0x80) and the port's Auto Shot on/off.
 #include <stdlib.h>
@@ -16,7 +16,7 @@
 #include <psp2/rtc.h>
 #include <time.h>
 
-// Panel size: the controls menu is 440 x 400; the Highscores screen 900 x 516 (gl.c scales it down in TATE).
+// Panel size: the Options menu is 440 x 400; the Highscores screen 900 x 516 (gl.c scales it down in TATE).
 #define MENU_W 440
 #define MENU_H 400
 #define HS_W 900
@@ -43,7 +43,8 @@ const char *ov_frame_delay_name(void) { return g_fd_label[g_fast]; }
 static int g_fast_applied = -1;   // value used when the display started (gl.c)
 void ov_mark_applied(void) { g_fast_applied = g_fast; }
 static const uint32_t ASSIGNABLE = SCE_CTRL_CROSS | SCE_CTRL_CIRCLE | SCE_CTRL_SQUARE | SCE_CTRL_TRIANGLE | SCE_CTRL_LTRIGGER | SCE_CTRL_RTRIGGER;
-#define CFG GAME_DIR "/controls.txt"
+#define CFG GAME_DIR "/options.txt"
+#define CFG_OLD GAME_DIR "/controls.txt"   // up to 1.0 (renamed with the menu in 1.01)
 
 uint32_t ov_btn(int a) { return a >= 0 && a < NACT ? g_btn[a] : 0; }
 
@@ -63,7 +64,8 @@ static void cfg_save(void) {
 }
 void ov_init(void) {
   defaults();
-  char b[512] = {0}; SceUID fd = sceIoOpen(CFG, SCE_O_RDONLY, 0);
+  char b[512] = {0}; SceUID fd = sceIoOpen(CFG, SCE_O_RDONLY, 0); int migrated = 0;
+  if (fd < 0 && (fd = sceIoOpen(CFG_OLD, SCE_O_RDONLY, 0)) >= 0) migrated = 1;   // settings of 1.0 are kept
   if (fd >= 0) {
     sceIoRead(fd, b, sizeof b - 1); sceIoClose(fd);
     for (char *l = b; l && *l; ) {
@@ -80,7 +82,8 @@ void ov_init(void) {
     }
   }
   g_unlock_start = g_unlock;
-  dslog("controls: shot %s, bomb %s, rapid shot %s, auto shot %s, shot change %s, frame delay %s, unlock all %s - SELECT opens the controls menu",
+  if (migrated) { cfg_save(); sceIoRemove(CFG_OLD); dslog("options: controls.txt of 1.0 moved to options.txt"); }
+  dslog("controls: shot %s, bomb %s, rapid shot %s, auto shot %s, shot change %s, frame delay %s, unlock all %s - SELECT opens the Options menu",
         bname(g_btn[0]), bname(g_btn[1]), bname(g_btn[2]), bname(g_btn[3]), bname(g_btn[4]), g_fd_label[g_fast], g_unlock ? "ON" : "OFF");
 }
 
@@ -95,8 +98,8 @@ static void hs_open(void) {
 }
 static void hs_close(void) { g_hs = 0; PW = MENU_W; PH = MENU_H; g_dirty = 1; dslog("highscores: closed"); }
 int ov_is_open(void) { return g_open; }
-void ov_open(void) { if (!g_open) { g_open = 1; g_sel = 0; g_wait = 0; g_dirty = 1; g_changed = 0; dslog("controls menu: open"); } }
-static void ov_close(void) { if (g_hs) hs_close(); g_open = 0; g_wait = 0; if (g_changed) cfg_save(); dslog("controls menu: closed%s%s%s", g_changed ? " (saved)" : "", (g_fast_applied >= 0 && g_fast != g_fast_applied) ? " - frame delay changes after restarting the game" : "", g_unlock != g_unlock_start ? " - unlock all changes after restarting the game" : ""); }
+void ov_open(void) { if (!g_open) { g_open = 1; g_sel = 0; g_wait = 0; g_dirty = 1; g_changed = 0; dslog("options menu: open"); } }
+static void ov_close(void) { if (g_hs) hs_close(); g_open = 0; g_wait = 0; if (g_changed) cfg_save(); dslog("options menu: closed%s%s%s", g_changed ? " (saved)" : "", (g_fast_applied >= 0 && g_fast != g_fast_applied) ? " - frame delay changes after restarting the game" : "", g_unlock != g_unlock_start ? " - unlock all changes after restarting the game" : ""); }
 static void assign(int a, uint32_t b) {
   for (int o = 0; o < NACT; o++) if (o != a && g_btn[o] == b) g_btn[o] = g_btn[a];   // swap with the action that had it
   g_btn[a] = b; g_changed = 1;
@@ -230,7 +233,7 @@ static void frame_panel(void) {
 }
 static void render_menu(void) {
   uint32_t W = 0xEDEDEDFF, Y = 0xFFE628FF, G = 0x9A9A9AFF;
-  text("Controller (1P)", 26, 20, 17, W, 1);
+  text("Options", 26, 20, 17, W, 1);
   static const char *lab[NROW] = {"SHOT", "BOMB", "R. SHOT", "AUTO SHOT ON/OFF", "SHOT CHANGE", "FRAME DELAY", "UNLOCK ALL", "HIGHSCORES",
                                   "Default Setting", "EXIT"};
   for (int r = 0; r < NROW; r++) {

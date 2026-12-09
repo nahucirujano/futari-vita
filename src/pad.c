@@ -146,7 +146,7 @@ void pad_update(uint32_t buttons, int lx, int ly) {
     dslogv("controls: direction %+d,%+d (%s, stick %d,%d)", dx, dy, src == 1 ? "d-pad" : src == 2 ? "stick" : "released", lx, ly); } }
   g_dirx = dx; g_diry = dy;
   uint32_t h = 0;
-  // Buttons from the controls menu (overlay.c, controls.txt). Defaults: x Shot, o Bomb, [] Rapid Shot, /\ Auto Shot,
+  // Buttons from the Options menu (overlay.c, options.txt). Defaults: x Shot, o Bomb, [] Rapid Shot, /\ Auto Shot,
   // R Shot Change.
   extern uint32_t ov_btn(int);
   // Shot (A): sent as is (pressed edge = burst, held = Focused Shot after the game's own delay; see focus_delay_write).
@@ -384,5 +384,5 @@ void pad_patch_code(void) {   // called by the loader before the instruction cac
   { extern int gfx_orient(void); g_autoshot = gfx_orient() ? 1 : 0;
     if (autoshot_write(g_autoshot)) dslog("auto shot: %s at start (Auto Shot button to change)", g_autoshot ? "on" : "off"); }
   { extern int gfx_orient(void); if (focus_delay_write(!gfx_orient())) dslog("focus delay: %s at start", gfx_orient() ? "iOS (none)" : "arcade (16 frames)"); }
-  dslog("controls: %d of 4 input hooks installed (d-pad/stick move, buttons from the controls menu)", ok);
+  dslog("controls: %d of 4 input hooks installed (d-pad/stick move, buttons from the Options menu)", ok);
 }

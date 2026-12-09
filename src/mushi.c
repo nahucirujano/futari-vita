@@ -9,6 +9,7 @@
 #include <psp2/kernel/processmgr.h>
 #include <psp2/kernel/threadmgr.h>
 #include <psp2/kernel/sysmem.h>
+#include <psp2/power.h>
 #include "objc.h"
 
 // ---------------- C++ runtime ----------------
@@ -569,6 +570,28 @@ void watchdog_start(void) {
   if (t >= 0) sceKernelStartThread(t, 0, NULL);
 }
 
+// ---------------- sleep / resume (1.01) ----------------
+// One log line when the Vita goes to sleep and one when it wakes up; on resume the CPU speed is set again (gl.c).
+static int power_cb(int id, int count, int notify, void *common) {
+  static int asleep;   // the system and the app notices both arrive: one line per sleep and per wake
+  if ((notify & (SCE_POWER_CB_SYSTEM_SUSPEND | SCE_POWER_CB_APP_SUSPEND)) && !asleep) { asleep = 1; dslog("power: the Vita is going to sleep"); dslog_flush(); }
+  if (notify & (SCE_POWER_CB_SYSTEM_RESUME | SCE_POWER_CB_APP_RESUME)) {
+    if (asleep) { asleep = 0; dslog("power: the Vita woke up (CPU %d MHz)", scePowerGetArmClockFrequency()); }
+    void gfx_clock_reapply(void); gfx_clock_reapply(); }   // (on every resume, logged or not)
+  return 0;
+}
+static int power_thread(SceSize n, void *p) {
+  SceUID cb = sceKernelCreateCallback("power_cb", 0, power_cb, NULL);
+  int r = cb >= 0 ? scePowerRegisterCallback(cb) : cb;
+  dslog("power: sleep / resume callback %s (%#x)", r >= 0 ? "registered" : "NOT registered", r);
+  for (;;) sceKernelDelayThreadCB(1000000);
+  return 0;
+}
+static void power_watch_start(void) {
+  SceUID t = sceKernelCreateThread("mh_power", power_thread, 0x10000100 - 0x20, 0x4000, 0, 0, NULL);
+  if (t >= 0) sceKernelStartThread(t, 0, NULL);
+}
+
 // ---------------- fix: hang at "Now Loading" after Game Over (build 8) ----------------
 // -[evacBgmPlayer dealloc] (0x1bc94) waits with usleep(1000) until its streaming thread isFinished. That thread
 // (-streamingBufferThread:, 0x1a858) only ends when cancelFlag (ivar 0x98) is set, and only -stop sets it, and only
@@ -640,6 +663,7 @@ static void load_trace_hooks(void) {
 
 void mushi_hooks(void) {
   watchdog_start();
+  power_watch_start();
   if (DS_VERBOSE) load_trace_hooks();   // (diagnostics builds only)
   openfeint_off();
   { Class_t *b = objc_getClass("evacBgmPlayer");

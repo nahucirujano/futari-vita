@@ -29,6 +29,8 @@ static float g_skip_r[4], g_skip_dx; static unsigned g_skip_frame, g_frame_no = 
 // If the base speed is already >=444 (user overclock), nothing is changed.
 #include <psp2/power.h>
 static volatile uint64_t g_boost_until; static int g_cpu_play;
+static volatile int g_clock_reapply;   // set after the Vita wakes up: the clock thread sets the speed again
+void gfx_clock_reapply(void) { g_clock_reapply = 1; }
 void gfx_boost_hint(void) { g_boost_until = sceKernelGetProcessTimeWide() + 500000; }
 static int clock_thread(SceSize n, void *p) {
   int base = scePowerGetArmClockFrequency();
@@ -45,8 +47,10 @@ static int clock_thread(SceSize n, void *p) {
     int play = pad_in_play();
     if (play != g_cpu_play) { g_cpu_play = play; dslog("CPU: %d MHz (%s)", play ? 444 : base, play ? "gameplay" : "menus"); }
     int want = now < g_boost_until || play;
+    int again = g_clock_reapply; if (again) { g_clock_reapply = 0; boosted = !want; }   // the Vita woke up at its default speed
     if (want != boosted) {
       int r = scePowerSetArmClockFrequency(want ? 444 : base); boosted = want;
+      if (again) dslog("CPU: %d MHz set again after waking up (%08x)", want ? 444 : base, r);
       if (want) b0 = now;
       else if (!g_cpu_play) dslogv("[CPU-bound] load boost: CPU at 444 MHz for %.0f ms, back to %d MHz (%08x) [CPU-bound: game decompressor on the loader thread]",
                  (now - b0) / 1000.0, base, r);
@@ -444,7 +448,7 @@ void gfx_init(void) {
   // with empty callbacks: init does not load the logo's 3D model and main only clears the screen
   // to black and reports it is done, so it ends as soon as the game draws its first frame.
   vglSetupCustomSplashscreen(splash_none, NULL, splash_none, GL_TRUE);
-  // FRAME DELAY (controls menu, applied at start): 1V = 2 display buffers; 2V = 3 buffers, gfx_present waits until at
+  // FRAME DELAY (Options menu, applied at start): 1V = 2 display buffers; 2V = 3 buffers, gfx_present waits until at
   // most 1 finished frame is queued; 3V = 3 buffers (vitaGL's default), up to 2 finished frames queued.
   { extern int ov_frame_delay(void); extern const char *ov_frame_delay_name(void); extern void ov_mark_applied(void);
     g_fd_mode = ov_frame_delay(); ov_mark_applied();
@@ -897,7 +901,7 @@ static void toast_draw(void) {
   glVertexPointer(2, GL_FLOAT, 0, v); glTexCoordPointer(2, GL_FLOAT, 0, t); glDrawArrays(GL_TRIANGLE_STRIP, 0, 4);
   glColor4f(1, 1, 1, 1); glEnable(GL_SCISSOR_TEST);
 }
-// ---- controls menu (overlay.c draws the panel into an RGBA image; shown centred, upright in YOKO and TATE) ----
+// ---- Options menu (overlay.c draws the panel into an RGBA image; shown centred, upright in YOKO and TATE) ----
 static float ov_tate_scale(int w, int h) { float k = 1; if (w > 540) k = 540.0f / w; if (h * k > 956) k = 956.0f / h; return k; }
 static void overlay_draw(void) {
   extern const uint8_t *ov_pixels(int *, int *, int *);
