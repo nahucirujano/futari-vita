@@ -76,7 +76,13 @@ static void log_state_changes(void) {
 // (1o/1p cleared the touch area size at 0x98ea00 instead: the icons stayed on screen.)
 static int g_physical = 1;
 static uint8_t g_hidden_mask; static uint16_t g_icon_en[8][3];
-void pad_set_physical(int p) { if (p != g_physical) { g_physical = p; dslog("controls: %s", p ? "physical (touch icons hidden)" : "touch screen (touch icons shown)"); } }
+void pad_set_focus_delay(int arcade);
+void pad_set_physical(int p) {
+  if (p == g_physical) return;
+  g_physical = p; dslog("controls: %s", p ? "physical (touch icons hidden)" : "touch screen (touch icons shown)");
+  // 1.02: in TATE the Focused Shot delay follows what is used: buttons = arcade (16 frames), touch screen = iOS.
+  extern int gfx_orient(void); if (gfx_orient()) pad_set_focus_delay(p);
+}
 int pad_physical(void) { return g_physical; }
 static volatile uint16_t *icon_flag(int i, int k) {   // k = 0: record +0x2c, 1: 0x98ea50[i], 2: 0x98ea60[i]
   return k == 0 ? (volatile uint16_t *)G(0x877f7c + i * 0x28) : (volatile uint16_t *)G(k == 1 ? 0x98ea50 + i * 2 : 0x98ea60 + i * 2);
@@ -85,7 +91,9 @@ static void icons_update(void) {
   if (!PAD_READY) return;
   int play = game_layout() == 4 && !game_paused();
   extern int gfx_orient(void);
-  int phys = g_physical && !gfx_orient();   // TATE is played on the touch screen: the touch icons always stay
+  // (up to 1.01: not in TATE. 1.02: also in TATE, for controllers and the turned d-pad/stick; the first touch brings
+  // the icons back, as in YOKO)
+  int phys = g_physical; (void)gfx_orient;
   static int last_layout = -1; int lay = game_layout();
   if (lay != last_layout) { last_layout = lay; g_hidden_mask = 0; }   // the game made new icons for this layout
   if (phys && play) {
@@ -119,7 +127,7 @@ void pad_set_focus_delay(int arcade);
 void pad_orient_changed(void) {
   extern int gfx_orient(void);
   pad_set_autoshot(gfx_orient() ? 1 : 0);
-  pad_set_focus_delay(gfx_orient() ? 0 : 1);
+  pad_set_focus_delay(!gfx_orient() || g_physical);   // YOKO: arcade; TATE: arcade with buttons, iOS with touch
   if (PAD_READY && g_oc_valid && g_oc_obj) *(volatile uint16_t *)(g_oc_obj + 0xbe) = g_oc_default;
   dslog("controls: orientation changed -> Auto Shot %s, Shot Change reset%s", g_autoshot ? "on" : "off", g_oc_valid ? "" : " (no run yet)");
 }
@@ -346,7 +354,7 @@ static int autoshot_write(int on) {
 // "movs r0, #0; strb.w r0, [r1, #0x9c]; strb.w r0, [r1, #0x9d]"): Focused at once, because on the iPhone A only comes
 // from the Shot Change icon. Arcade mode rewrites it as "movs r0, #16; strb.w r5, [r1, #0x9c]; strb.w r0, [r1, #0x9d]"
 // (r5 = held & 0x10 = 0 on this path, the only branch here is "ands r5, fp, #0x10; beq" at 0x43fea).
-// YOKO (physical buttons) = arcade; TATE (touch screen, as on the iPhone) = iOS.
+// YOKO = arcade. TATE (1.02): arcade while buttons are used, iOS while the touch screen is used (as on the iPhone).
 static const uint8_t focus_ios[6] = {0x00, 0x20, 0x81, 0xf8, 0x9c, 0x00}, focus_arc[6] = {0x10, 0x20, 0x81, 0xf8, 0x9c, 0x50};
 static int focus_delay_write(int arcade) {
   if (!PAD_READY) return 0;
@@ -383,6 +391,7 @@ void pad_patch_code(void) {   // called by the loader before the instruction cac
   // off in YOKO, on in TATE (touch play, as on the iPhone); input_init has already read the orientation
   { extern int gfx_orient(void); g_autoshot = gfx_orient() ? 1 : 0;
     if (autoshot_write(g_autoshot)) dslog("auto shot: %s at start (Auto Shot button to change)", g_autoshot ? "on" : "off"); }
-  { extern int gfx_orient(void); if (focus_delay_write(!gfx_orient())) dslog("focus delay: %s at start", gfx_orient() ? "iOS (none)" : "arcade (16 frames)"); }
+  { extern int gfx_orient(void); int arc = !gfx_orient() || g_physical;
+    if (focus_delay_write(arc)) dslog("focus delay: %s at start", arc ? "arcade (16 frames)" : "iOS (none)"); }
   dslog("controls: %d of 4 input hooks installed (d-pad/stick move, buttons from the Options menu)", ok);
 }

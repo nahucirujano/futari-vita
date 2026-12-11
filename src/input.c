@@ -213,10 +213,23 @@ static void pointer_update(int active, uint32_t b, uint32_t pressed, int lx, int
 }
 void input_poll_buttons(void) {
   SceCtrlData pad; sceCtrlPeekBufferPositive(0, &pad, 1);
-  // External controllers that a plugin puts on ports 1-4 (ds34vita / VitaControl / X1Vita, "PS TV way") are merged.
-  // Directions are never turned in TATE (build 18 turned the Vita's d-pad and stick; the user chose not to, so a
-  // Bluetooth controller held upright works in TATE whatever the plugin).
   extern int gfx_orient(void);
+  // 1.02: in TATE, the Vita's own left stick and d-pad (port 0) are turned with the screen. Ports 1-4 are never turned.
+  // Plugins that merge a Bluetooth controller into port 0 cannot be told apart: SELECT + triangle switches it off.
+  { extern int ov_tate_rotate(void); int o = gfx_orient();
+    if (o && ov_tate_rotate()) {
+      // viewer frame from the Vita's: TATE 1 (turned right, d-pad on top): x' = -y, y' = x; TATE 2 (turned left): x' = y, y' = -x
+      int ax = pad.lx - 128, ay = pad.ly - 128, nx = o == 1 ? -ay : ay, ny = o == 1 ? ax : -ax;
+      nx += 128; ny += 128; pad.lx = nx < 0 ? 0 : nx > 255 ? 255 : nx; pad.ly = ny < 0 ? 0 : ny > 255 ? 255 : ny;
+      uint32_t b = pad.buttons, d = 0;
+      if (o == 1) { if (b & SCE_CTRL_LEFT) d |= SCE_CTRL_UP; if (b & SCE_CTRL_RIGHT) d |= SCE_CTRL_DOWN;
+                    if (b & SCE_CTRL_UP) d |= SCE_CTRL_RIGHT; if (b & SCE_CTRL_DOWN) d |= SCE_CTRL_LEFT; }
+      else        { if (b & SCE_CTRL_RIGHT) d |= SCE_CTRL_UP; if (b & SCE_CTRL_LEFT) d |= SCE_CTRL_DOWN;
+                    if (b & SCE_CTRL_DOWN) d |= SCE_CTRL_RIGHT; if (b & SCE_CTRL_UP) d |= SCE_CTRL_LEFT; }
+      pad.buttons = (b & ~(SCE_CTRL_UP | SCE_CTRL_DOWN | SCE_CTRL_LEFT | SCE_CTRL_RIGHT)) | d;
+    } }
+  // External controllers that a plugin puts on ports 1-4 (ds34vita / VitaControl / X1Vita, "PS TV way") are merged.
+  // Their directions are never turned in TATE: a Bluetooth controller is held upright.
   {
     static SceCtrlPortInfo pi; static int pi_t;
     if (pi_t-- <= 0) { pi_t = 60; if (sceCtrlGetControllerPortInfo(&pi) < 0) memset(&pi, 0, sizeof pi); }   // once a second
@@ -283,13 +296,21 @@ void input_poll_buttons(void) {
   if ((g_buttons & SCE_CTRL_SELECT) && (pressed & SCE_CTRL_RTRIGGER) && !(g_buttons & SCE_CTRL_LTRIGGER)) {
     extern void gfx_bezel_next(void); extern int gfx_orient(void); if (!gfx_orient()) gfx_bezel_next();   // not in TATE
   }
+  // SELECT + triangle (TATE): the Vita's own stick and d-pad turned with the screen or not; kept in options.txt.
+  if ((g_buttons & SCE_CTRL_SELECT) && (pressed & SCE_CTRL_TRIANGLE) && gfx_orient()) {
+    extern int ov_tate_rotate(void); extern void ov_set_tate_rotate(int), gfx_toast(const char *);
+    int v = !ov_tate_rotate(); ov_set_tate_rotate(v);
+    gfx_toast(v ? "TATE controls: rotated" : "TATE controls: not rotated");
+    dslog("controls: TATE stick and d-pad %s (SELECT + triangle)", v ? "turned with the screen" : "not turned");
+  }
   // SELECT + L: YOKO -> TATE 1 (Vita turned right, d-pad up) -> TATE 2 (turned left) -> YOKO; kept in orient.txt.
   if ((g_buttons & SCE_CTRL_SELECT) && (pressed & SCE_CTRL_LTRIGGER) && !(g_buttons & SCE_CTRL_RTRIGGER)) {
     extern int gfx_orient(void); extern void gfx_set_orient(int), gfx_toast(const char *);
     int o = (gfx_orient() + 1) % 3; gfx_set_orient(o); orient_save(o);
     { extern void pad_orient_changed(void); pad_orient_changed(); }
     static const char *names[3] = {"YOKO", "TATE 1", "TATE 2"};
-    gfx_toast(names[o]); dslog("screen: %s", names[o]);
+    gfx_toast(names[o]);
+    { extern int ov_tate_rotate(void); dslog("screen: %s%s", names[o], !o ? "" : ov_tate_rotate() ? " (Vita stick and d-pad turned with the screen)" : " (Vita stick and d-pad not turned)"); }
   }
 }
 int input_take_shot_request(void) { int r = g_shot_requested; g_shot_requested = 0; return r; }

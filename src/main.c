@@ -142,7 +142,7 @@ static int game_thread(SceSize args, void *argp) {
 
 int main(void) {
   dslog_init();
-  dslog(GAME_TITLE " Vita (test). Build " __DATE__ " " __TIME__);
+  dslog(GAME_TITLE " Vita 1.02. Build " __DATE__ " " __TIME__);
   KuKernelExceptionHandlerOpt opt = {sizeof(opt)};
   for (int t = 0; t < 3; t++) kuKernelRegisterExceptionHandler(t, on_exception_tramp, NULL, &opt);
 

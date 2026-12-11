@@ -45,6 +45,12 @@ void ov_mark_applied(void) { g_fast_applied = g_fast; }
 static const uint32_t ASSIGNABLE = SCE_CTRL_CROSS | SCE_CTRL_CIRCLE | SCE_CTRL_SQUARE | SCE_CTRL_TRIANGLE | SCE_CTRL_LTRIGGER | SCE_CTRL_RTRIGGER;
 #define CFG GAME_DIR "/options.txt"
 #define CFG_OLD GAME_DIR "/controls.txt"   // up to 1.0 (renamed with the menu in 1.01)
+// TATE: the Vita's own left stick and d-pad are turned with the screen (1.02). SELECT + triangle switches it off for
+// Bluetooth plugins that merge the controller into the Vita's own buttons (port 0). tate_controls=rotated|upright
+static int g_tate_rot = 1;
+int ov_tate_rotate(void) { return g_tate_rot; }
+static void cfg_save(void);
+void ov_set_tate_rotate(int v) { g_tate_rot = v ? 1 : 0; cfg_save(); }
 
 uint32_t ov_btn(int a) { return a >= 0 && a < NACT ? g_btn[a] : 0; }
 
@@ -60,6 +66,7 @@ static void cfg_save(void) {
   for (int a = 0; a < NACT; a++) n += snprintf(o + n, sizeof o - n, "%s=%s\n", g_keys[a], bname(g_btn[a]));
   n += snprintf(o + n, sizeof o - n, "frame_delay=%s\n", g_fd_name[g_fast]);
   n += snprintf(o + n, sizeof o - n, "unlock_all=%s\n", g_unlock ? "on" : "off");
+  n += snprintf(o + n, sizeof o - n, "tate_controls=%s\n", g_tate_rot ? "rotated" : "upright");
   sceIoWrite(fd, o, n); sceIoClose(fd);
 }
 void ov_init(void) {
@@ -75,6 +82,7 @@ void ov_init(void) {
           if (!strcmp(v, "fast") || !strcmp(v, "1v")) g_fast = 0; else if (!strcmp(v, "2v")) g_fast = 1;
           else if (!strcmp(v, "normal") || !strcmp(v, "3v")) g_fast = 2; }
         if (!strcmp(k, "unlock_all")) g_unlock = !strcmp(v, "on");
+        if (!strcmp(k, "tate_controls")) g_tate_rot = strcmp(v, "upright") != 0;
         for (int a = 0; a < NACT; a++) if (!strcmp(k, g_keys[a]))
           for (unsigned i = 0; i < sizeof g_names / sizeof g_names[0]; i++) if (!strcmp(v, g_names[i].name)) g_btn[a] = g_names[i].b;
       }
