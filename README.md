@@ -56,8 +56,10 @@ The change takes effect the next time the game starts.
 <img width="255" alt="shot\_010" src="https://github.com/user-attachments/assets/831b7243-0965-4064-9448-bcff67055567" />
 </p>
 
-* Records are kept **separately for every difficulty, mode, character and shot type** (the iOS game keeps only one per mode). They are saved in `ux0:data/futari/records.dat`; deleting that file deletes only these records, not your unlocks or settings.
-* The **HIGHSCORES** screen in the options menu shows the best All Stages score of each combination: **L / R** change the difficulty, **Left / Right** the mode. Each row shows the score, where the game ended and the date.
+* Records are kept **separately for every difficulty, mode, character and shot type** (the iOS game keeps only one per mode): 48 for All Stages and 240 for Score Attack (one per stage). They are saved in `ux0:data/futari/records.dat`; deleting that file deletes only these records, not your unlocks or settings.
+* **In game, HIGH shows the record of the combination you are playing**: the difficulty, mode, character and shot type of All Stages, or the stage too in Score Attack.
+* The **HIGHSCORES** screen in the options menu shows the best All Stages score of each combination, Reco and Palm, Normal and Abnormal: **L / R** change the difficulty, **Left / Right** the mode. Each row shows the score, where the game ended and the date.
+* **Only the first credit counts.** Since 1.03, continuing starts the score again from 0. A record keeps the score of your first credit and where that credit ended, so **ALL always means a one-credit clear (1CC)**. What you score after continuing is not recorded. When you update to 1.03, records made after a continue in earlier versions are removed once.
 * Where the game ended uses the arcade ranking's notation: *Stage 1–5*, *S1 Boss … S5 Boss*, *S5 Boss2* and *S5 Boss3* (the first and last forms of the Ultra True Last Boss), and *ALL*.
 * **△** resets the highscores of one difficulty or of all of them, after a confirmation.
 * A score appears once the game saves it (at Game Over or after the ending), only when it beats the previous record.
@@ -189,6 +191,12 @@ Mushihimesama Futari for iOS is an ARMv7 program written in Objective-C, using O
 
 ## Changelog
 
+### 1.03
+
+* **Highscores: only the first credit counts.** A record keeps the score and the end point of your first credit, so ALL means a one-credit clear. Records made after a continue in earlier versions are removed once.
+* Removed a diagnostic button combination (L + R + △) that could freeze the game for several seconds if pressed by accident.
+* README: kubridge v0.3.1 Hotfix by bythos14.
+
 ### 1.02
 
 * **New: TATE with buttons.** In TATE, the Vita's own left stick and d-pad are now turned with the screen, so up moves your ship up. × ○ □ △ are not turned. With buttons, the arcade Focused Shot timing (16 frames) applies in TATE too.
@@ -206,7 +214,7 @@ Mushihimesama Futari for iOS is an ARMv7 program written in Objective-C, using O
 * Game facts used in this port (Highscores notation, arcade speeds and timings) were checked against the arcade/Xbox 360 version 1.5, the *Mushihimesama Futari Official Guidebook* and [shmups.wiki](https://shmups.wiki/library/Mushihimesama_Futari).
 * **VitaSDK** and the Vita homebrew community.
 * **vitaGL** by Rinnegatamante.
-* **kubridge** by TheFloW.
+* **kubridge v0.3.1 Hotfix** by bythos14.
 * **stb\_image, stb\_truetype and stb\_image\_write** by Sean Barrett (public domain / MIT).
 * **Fonts:** Liberation Sans Bold (SIL Open Font License) and IPAGothic (IPA Font License); license files are included in the VPK.
 * **touchHLE**, used as a reference to compare the port's behaviour with the original game.
