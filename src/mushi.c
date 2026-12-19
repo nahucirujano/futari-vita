@@ -198,6 +198,8 @@ void boss_diag(void) {
 typedef struct { uint32_t w[9]; } Rec;   // words 0-1 score, 2 stage, 3-6 as the game gives them, 7-8 date (double)
 // Version 2 adds, for every record, where the game ended (the game's own record only keeps the stage number):
 // 0 unknown (records from version 1), 1-5 Stage n, 11-15 Boss n, 20 True Last Boss, 30 ALL.
+// Version 3 (1.03): a record counts only the first credit of a game (ALL = 1CC). Records of versions 1-2 made after a
+// continue (word 6 = the credit the game says the score was made with, 0 = first) are removed once, when loaded.
 static struct { char magic[4]; uint32_t version; Rec r[NDIFF][NSLOT][NTYPE]; uint8_t info[NDIFF][NSLOT][NTYPE]; } g_recs;
 #define RECS_V1_SIZE (8 + sizeof(Rec) * NDIFF * NSLOT * NTYPE)
 static id g_sd;   // the game's savedata object (taken from the first call of a savedata method)
@@ -250,15 +252,29 @@ static void recs_load(void) {
   memset(&g_recs, 0, sizeof g_recs);
   SceUID fd = sceIoOpen(REC_FILE, SCE_O_RDONLY, 0);
   int r = fd >= 0 ? sceIoRead(fd, &g_recs, sizeof g_recs) : fd; if (fd >= 0) sceIoClose(fd);
-  int ok = !memcmp(g_recs.magic, "FREC", 4) && ((g_recs.version == 2 && r == (int)sizeof g_recs) || (g_recs.version == 1 && r == (int)RECS_V1_SIZE));
+  int ok = !memcmp(g_recs.magic, "FREC", 4) && (((g_recs.version == 2 || g_recs.version == 3) && r == (int)sizeof g_recs) || (g_recs.version == 1 && r == (int)RECS_V1_SIZE));
   if (!ok) {
-    memset(&g_recs, 0, sizeof g_recs); memcpy(g_recs.magic, "FREC", 4); g_recs.version = 2;
+    memset(&g_recs, 0, sizeof g_recs); memcpy(g_recs.magic, "FREC", 4); g_recs.version = 3;
     dslog("records: %s %s - starting with no records", REC_FILE, fd < 0 ? "not found" : "not valid");
   } else {
     int n = 0; for (int d = 0; d < NDIFF; d++) for (int s = 0; s < NSLOT; s++) for (int t = 0; t < NTYPE; t++) if (g_recs.r[d][s][t].w[0] | g_recs.r[d][s][t].w[1]) n++;
     dslog("records: %s loaded (version %u%s), %d records", REC_FILE, (unsigned)g_recs.version,
           g_recs.version == 1 ? ": older records show only the stage number" : "", n);
     if (g_recs.version == 1) { memset(g_recs.info, 0, sizeof g_recs.info); g_recs.version = 2; }
+    if (g_recs.version == 2) {   // 1.03: only the first credit counts; records made after a continue are removed once
+      int rm = 0;
+      for (int d = 0; d < NDIFF; d++) for (int s = 0; s < NSLOT; s++) for (int t = 0; t < NTYPE; t++) {
+        Rec *x = &g_recs.r[d][s][t];
+        if ((x->w[0] | x->w[1]) && x->w[6] != 0) {
+          char sn[48]; slot_name(s, sn, sizeof sn);
+          dslog("records: removed %s, %s, %s: %llu (made with credit %u; from 1.03 only the first credit counts)", g_dname[d], sn, g_tname[t],
+                (unsigned long long)((uint64_t)x->w[1] << 32 | x->w[0]), (unsigned)x->w[6] + 1);
+          memset(x, 0, sizeof *x); g_recs.info[d][s][t] = 0; rm++;
+        }
+      }
+      g_recs.version = 3; recs_save();
+      dslog("records: converted to version 3 (first credit only), %d records made after a continue removed", rm);
+    }
   }
 }
 static Rec *rec_for(id sd, int slot, int *pd, int *pt) {
@@ -319,7 +335,7 @@ static void bgm_track(void) {
       (int)GW(0x97b154), boss5_present() ? "present" : "absent", g_b5_dead, bgm_boss(id) ? "boss music" : bgm_gameplay(id) ? "stage music" : "other music"); }
   }
 }
-static int end_info(int rec_stage) {
+static int end_info_q(int rec_stage, int quiet) {
   int st = ST_STAGE();
   int info;
   if (st == 5) info = 30;
@@ -328,9 +344,33 @@ static int end_info(int rec_stage) {
     else if ((st == 4 && boss5_present()) || bgm_boss(g_play_bgm)) info = 11 + st;
     else info = 1 + st;
   } else info = 0;
-  dslog("highscores: end of game - stage index %d (record says %d), last game music %d, stage 5 boss %s, defeated %d, Larsa %s, bars broken %d, score now %u -> %d",
+  if (!quiet) dslog("highscores: end of game - stage index %d (record says %d), last game music %d, stage 5 boss %s, defeated %d, Larsa %s, bars broken %d, score now %u -> %d",
         st, rec_stage, g_play_bgm, boss5_present() ? "present" : "absent", g_b5_dead, g_larsa ? "fought" : "not fought", g_larsa_bars, P1_SCORE(), info);
   return info;
+}
+static int end_info(int rec_stage) { return end_info_q(rec_stage, 0); }
+static void info_name(int info, int rec_stage, char *b, int n);
+// ---- first credit (1.03): a record keeps only the score and the end point of the first credit (ALL = 1CC) ----
+// When the player continues, player 1's score goes back to 0; the game saves its best credit. The port follows each
+// game (from the menus to play, pad_run_active) and keeps a snapshot of the first credit just before its score drops:
+// score, stage index and where it ended. setLocalScore then saves the snapshot instead of the game's record.
+static int g_crun, g_credit, g_first_ok, g_first_stage, g_first_info; static unsigned g_crun_frames;
+static uint32_t g_last_score, g_first_score;
+static void credit_track(void) {
+  extern int pad_run_active(void);
+  int run = pad_run_active();
+  if (run && !g_crun) { g_credit = 0; g_first_ok = 0; g_crun_frames = 0; g_last_score = P1_SCORE(); dslog("records: game started (first credit)"); }
+  g_crun = run; if (!run) return;
+  uint32_t sc = P1_SCORE(); g_crun_frames++;
+  if (g_crun_frames > 300 && sc < g_last_score) {
+    if (g_credit == 0) {
+      g_first_score = g_last_score; g_first_stage = ST_STAGE(); g_first_info = end_info_q(g_first_stage, 1); g_first_ok = 1;
+      char en[24]; info_name(g_first_info, g_first_stage, en, sizeof en);
+      dslog("records: continue - first credit ended with %u at %s (stage index %d); only this credit counts for the records", g_first_score, en, g_first_stage);
+    } else dslog("records: continue - credit %d ended with %u (not counted)", g_credit + 1, g_last_score);
+    g_credit++;
+  }
+  g_last_score = sc;
 }
 static void info_name(int info, int rec_stage, char *b, int n) {
   if (info >= 1 && info <= 5) snprintf(b, n, "Stage %d", info);
@@ -442,8 +482,16 @@ IMPL static int sls_w(id self, SEL c, int slot, uint32_t *rec) {
   int res = ((IMPL int (*)(id, SEL, int, uint32_t *))g_sls_orig)(self, c, slot, rec);   // the game's own table too
   if (!r || !rec) { dslog("[warning] records: record of slot %d not kept (difficulty %d, ship type %d)", slot, d, t); return res; }
   char sn[48]; slot_name(slot, sn, sizeof sn);
-  uint64_t ns = rec_score(rec), os = rec_score(r->w);
   int info = end_info((int)rec[2]);
+  uint32_t first[9];
+  if (g_credit > 0) {   // 1.03: the game gives its best credit; only the first one counts (ALL = 1CC)
+    if (!g_first_ok) { dslog("[warning] records: %s, %s, %s - continue seen but the first credit is unknown; not saved", g_dname[d], sn, g_tname[t]); return res; }
+    memcpy(first, rec, sizeof first); first[0] = g_first_score; first[1] = 0; first[2] = (uint32_t)g_first_stage; first[6] = 0;
+    dslog("records: %s, %s, %s - the game gives %llu (credit %d); the first credit's %u is used", g_dname[d], sn, g_tname[t],
+          (unsigned long long)rec_score(rec), (int)rec[6] + 1, g_first_score);
+    rec = first; info = g_first_info;
+  }
+  uint64_t ns = rec_score(rec), os = rec_score(r->w);
   if (ns <= os) { dslog("records: %s, %s, %s: %llu is not above %llu, not saved", g_dname[d], sn, g_tname[t], (unsigned long long)ns, (unsigned long long)os); return res; }
   for (int k = 0; k < 7; k++) r->w[k] = rec[k];
   double now = (double)time(NULL) - 978307200.0;   // NSDate reference date (2001-01-01), as the game stores it
@@ -508,6 +556,7 @@ IMPL static void MainLoop_timed(id self, SEL c) {
   { void boss_diag(void); boss_diag(); }
   bgm_track();
   larsa_track();
+  credit_track();
 }
 // ---------------- watchdog: main-thread stall diagnosis (Game Over hang) ----------------
 // If the main run loop has not completed an iteration for 3 s, the log gets: what the main thread was running

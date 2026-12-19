@@ -10,6 +10,7 @@
 #include <psp2/io/fcntl.h>
 #include "objc.h"
 #include "gfx.h"
+#include "ds.h"
 
 typedef struct { float x, y; } CGPoint;
 
@@ -247,7 +248,7 @@ void input_poll_buttons(void) {
   { uint32_t sc = SCE_CTRL_LTRIGGER | SCE_CTRL_RTRIGGER | SCE_CTRL_SELECT;   // screenshot, also with the Options menu open
     if ((g_buttons & sc) == sc && (prev & sc) != sc) g_shot_requested = 1; }
   { uint32_t dc = SCE_CTRL_LTRIGGER | SCE_CTRL_RTRIGGER | SCE_CTRL_TRIANGLE;   // frame dump (diagnostics, gl.c)
-    if ((g_buttons & dc) == dc && (prev & dc) != dc) { extern void gfx_request_dump(void); gfx_request_dump(); } }
+    if (DS_VERBOSE && (g_buttons & dc) == dc && (prev & dc) != dc) { extern void gfx_request_dump(void); gfx_request_dump(); } }   // test builds only (1.03)
   // ---- Options menu: SELECT pressed and released alone opens it (SELECT combos keep working) ----
   extern int ov_is_open(void), ov_buttons(uint32_t, uint32_t); extern void ov_open(void);
   { uint32_t pr = g_buttons & ~prev; static int clean;
